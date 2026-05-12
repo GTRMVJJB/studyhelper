@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyMind — AI Study Helper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Lora:ital,wght@0,400;1,400;1,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0f0e0c;
+    --paper: #f5f0e8;
+    --cream: #ede7d9;
+    --accent: #c84b2f;
+    --accent2: #2f6fc8;
+    --gold: #c8952f;
+    --muted: #7a7468;
+    --border: #c8bfaf;
+    --card: #faf7f2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Lora', Georgia, serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.035'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999;
+  }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 2px solid var(--ink);
+    background: var(--paper);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 1.3rem;
+    letter-spacing: -0.03em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: var(--ink); border-radius: 6px;
+    display: grid; place-items: center;
+    color: var(--paper); font-size: 16px;
+  }
+  .api-section { display: flex; align-items: center; gap: 10px; }
+  .api-section label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .api-input-wrap { position: relative; }
+  .api-input-wrap input {
+    font-family: 'DM Mono', monospace; font-size: 0.78rem;
+    padding: 7px 36px 7px 10px;
+    border: 1.5px solid var(--border);
+    background: var(--cream); border-radius: 6px;
+    width: 230px; outline: none; color: var(--ink);
+    transition: border-color 0.2s;
+  }
+  .api-input-wrap input:focus { border-color: var(--accent2); }
+  .api-status {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted); transition: background 0.3s;
+  }
+  .api-status.ok { background: #3a9e5f; }
+
+  /* LAYOUT */
+  .layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: calc(100vh - 65px);
+  }
+
+  /* SIDEBAR */
+  aside {
+    border-right: 2px solid var(--ink);
+    padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .sidebar-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--muted); padding: 14px 6px 6px;
+  }
+  .sidebar-label:first-child { padding-top: 0; }
+  .mode-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border: 1.5px solid transparent; border-radius: 8px;
+    background: transparent; cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 600; font-size: 0.85rem;
+    color: var(--ink); text-align: left;
+    transition: all 0.15s; width: 100%;
+  }
+  .mode-btn:hover { background: var(--cream); border-color: var(--border); }
+  .mode-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .mode-btn .icon { font-size: 1rem; width: 20px; text-align: center; }
+  .mode-btn .desc {
+    font-family: 'Lora', serif;
+    font-size: 0.7rem; font-weight: 400;
+    opacity: 0.65; display: block; margin-top: 1px;
+  }
+
+  /* MAIN */
+  main { display: flex; flex-direction: column; height: calc(100vh - 65px); }
+  .mode-header {
+    padding: 22px 32px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .mode-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem; font-weight: 800; letter-spacing: -0.03em;
+  }
+  .mode-subtitle {
+    font-style: italic; color: var(--muted);
+    font-size: 0.88rem; margin-top: 3px;
+  }
+
+  /* CHAT */
+  .chat-area {
+    flex: 1; overflow-y: auto;
+    padding: 28px 32px;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .msg {
+    display: flex; gap: 14px;
+    animation: fadeUp 0.3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .msg-avatar {
+    width: 34px; height: 34px; border-radius: 8px;
+    border: 1.5px solid var(--ink);
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 700;
+    flex-shrink: 0;
+    font-family: 'Syne', sans-serif;
+  }
+  .msg.user .msg-avatar { background: var(--ink); color: var(--paper); }
+  .msg.ai .msg-avatar { background: var(--accent); color: var(--paper); }
+  .msg-bubble {
+    max-width: 740px; font-size: 0.93rem; line-height: 1.78;
+  }
+  .msg.user .msg-bubble {
+    background: var(--cream); border: 1.5px solid var(--border);
+    border-radius: 0 12px 12px 12px; padding: 12px 16px;
+  }
+  .msg.ai .msg-bubble {
+    background: var(--card); border: 1.5px solid var(--border);
+    border-radius: 0 12px 12px 12px; padding: 14px 18px;
+  }
+  .msg-bubble h3 {
+    font-family: 'Syne', sans-serif; font-size: 0.82rem;
+    font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--accent); margin-bottom: 8px;
+  }
+  .msg-bubble p { margin-bottom: 10px; }
+  .msg-bubble p:last-child { margin-bottom: 0; }
+  .msg-bubble ul, .msg-bubble ol { padding-left: 1.4em; margin-bottom: 10px; }
+  .msg-bubble li { margin-bottom: 4px; }
+  .msg-bubble strong { font-weight: 600; }
+  .msg-bubble em { font-style: italic; color: var(--muted); }
+  .msg-bubble code {
+    font-family: 'DM Mono', monospace; font-size: 0.82em;
+    background: var(--cream); border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 3px;
+  }
+
+  /* QUIZ */
+  .quiz-card {
+    background: var(--card); border: 2px solid var(--ink);
+    border-radius: 12px; padding: 20px 22px; margin-top: 10px;
+  }
+  .quiz-question {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.98rem; font-weight: 700; margin-bottom: 14px;
+  }
+  .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+  .quiz-option {
+    padding: 10px 14px; border: 1.5px solid var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 0.88rem;
+    background: var(--paper); transition: all 0.15s;
+    text-align: left; width: 100%; font-family: 'Lora', serif;
+  }
+  .quiz-option:hover:not(:disabled) { border-color: var(--accent2); background: #eef3fb; }
+  .quiz-option.correct { background: #e8f7ed; border-color: #3a9e5f; color: #1a6e3a; }
+  .quiz-option.wrong { background: #fceaea; border-color: var(--accent); color: var(--accent); }
+  .quiz-feedback {
+    margin-top: 12px; padding: 12px 14px;
+    border-radius: 8px; font-size: 0.88rem; display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: #e8f7ed; border: 1px solid #3a9e5f; color: #1a6e3a; }
+  .quiz-feedback.wrong { background: #fceaea; border: 1px solid var(--accent); }
+
+  /* FLASHCARDS */
+  .flashcard-wrap { perspective: 1000px; margin-top: 10px; }
+  .flashcard {
+    width: 100%; min-height: 140px;
+    position: relative; cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(0.4,0,0.2,1);
+  }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .flashcard-face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    border: 2px solid var(--ink); border-radius: 12px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 22px; text-align: center;
+  }
+  .flashcard-front { background: var(--ink); color: var(--paper); }
+  .flashcard-back { background: var(--accent); color: var(--paper); transform: rotateY(180deg); }
+  .flashcard-label {
+    font-family: 'Syne', sans-serif; font-size: 0.65rem;
+    font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.12em; opacity: 0.55; margin-bottom: 8px;
+  }
+  .flashcard-text { font-size: 0.98rem; line-height: 1.6; }
+  .flashcard-hint {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; opacity: 0.45; margin-top: 10px;
+  }
+
+  /* THINKING */
+  .thinking {
+    display: flex; align-items: center; gap: 6px;
+    color: var(--muted); font-style: italic; font-size: 0.85rem;
+  }
+  .thinking-dots span {
+    display: inline-block; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--muted);
+    animation: dot 1.2s ease-in-out infinite;
+  }
+  .thinking-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .thinking-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot {
+    0%,80%,100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  /* INPUT BAR */
+  .input-bar {
+    border-top: 2px solid var(--ink);
+    padding: 16px 32px;
+    background: var(--paper);
+  }
+  .input-row { display: flex; gap: 10px; align-items: flex-end; }
+  .input-wrap { flex: 1; }
+  textarea {
+    width: 100%;
+    font-family: 'Lora', serif; font-size: 0.92rem; line-height: 1.6;
+    padding: 12px 16px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    background: var(--cream); color: var(--ink);
+    resize: none; outline: none;
+    min-height: 48px; max-height: 160px;
+    transition: border-color 0.2s;
+  }
+  textarea:focus { border-color: var(--ink); }
+  textarea::placeholder { color: var(--muted); font-style: italic; }
+  .send-btn {
+    padding: 12px 22px;
+    background: var(--ink); color: var(--paper);
+    border: 2px solid var(--ink); border-radius: 10px;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 0.85rem;
+    cursor: pointer; letter-spacing: 0.03em;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .send-btn:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .input-hint {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem; color: var(--muted); margin-top: 8px;
+  }
+
+  /* WELCOME */
+  .welcome {
+    flex: 1; display: flex;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+    padding: 40px; text-align: center;
+  }
+  .welcome-icon { font-size: 3rem; }
+  .welcome h2 {
+    font-family: 'Syne', sans-serif; font-size: 1.6rem;
+    font-weight: 800; letter-spacing: -0.03em;
+  }
+  .welcome p {
+    color: var(--muted); font-style: italic;
+    max-width: 420px; line-height: 1.7; font-size: 0.95rem;
+  }
+  .welcome-chips {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: center; margin-top: 6px;
+  }
+  .chip {
+    padding: 8px 14px;
+    border: 1.5px solid var(--border); border-radius: 100px;
+    font-family: 'Syne', sans-serif; font-size: 0.78rem; font-weight: 600;
+    cursor: pointer; background: var(--cream);
+    transition: all 0.15s; color: var(--ink);
+  }
+  .chip:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--accent); color: white;
+    padding: 12px 18px; border-radius: 8px;
+    font-family: 'DM Mono', monospace; font-size: 0.8rem;
+    z-index: 1000; transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; max-width: 340px; line-height: 1.5;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  .chat-area::-webkit-scrollbar { width: 6px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 700px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { display: none; }
+    header { padding: 14px 18px; }
+    .api-section label { display: none; }
+    .api-input-wrap input { width: 160px; }
+    .mode-header, .chat-area, .input-bar { padding-left: 18px; padding-right: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">📖</div>
+    StudyMind
+  </div>
+  <div class="api-section">
+    <label>Anthropic API Key</label>
+    <div class="api-input-wrap">
+      <input type="password" id="apiKey" placeholder="sk-ant-..." autocomplete="off">
+      <div class="api-status" id="apiStatus"></div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="sidebar-label">Study Modes</div>
+    <button class="mode-btn active" onclick="setMode('tutor', this)">
+      <span class="icon">🎓</span>
+      <span>Tutor<span class="desc">Explain any concept</span></span>
+    </button>
+    <button class="mode-btn" onclick="setMode('quiz', this)">
+      <span class="icon">🧩</span>
+      <span>Quiz Me<span class="desc">Test your knowledge</span></span>
+    </button>
+    <button class="mode-btn" onclick="setMode('flashcards', this)">
+      <span class="icon">🃏</span>
+      <span>Flashcards<span class="desc">Key terms & definitions</span></span>
+    </button>
+    <button class="mode-btn" onclick="setMode('summarize', this)">
+      <span class="icon">📝</span>
+      <span>Summarize<span class="desc">Condense & clarify</span></span>
+    </button>
+    <button class="mode-btn" onclick="setMode('essay', this)">
+      <span class="icon">✍️</span>
+      <span>Essay Help<span class="desc">Outlines & feedback</span></span>
+    </button>
+    <button class="mode-btn" onclick="setMode('socratic', this)">
+      <span class="icon">🏛️</span>
+      <span>Socratic<span class="desc">Learn by questioning</span></span>
+    </button>
+    <div class="sidebar-label">Actions</div>
+    <button class="mode-btn" onclick="clearChat()">
+      <span class="icon">🗑️</span>
+      <span>Clear Chat</span>
+    </button>
+  </aside>
+
+  <main>
+    <div class="mode-header">
+      <div class="mode-title" id="modeTitle">🎓 Tutor Mode</div>
+      <div class="mode-subtitle" id="modeSubtitle">Ask me anything — I'll explain it clearly and thoroughly.</div>
+    </div>
+    <div class="chat-area" id="chatArea">
+      <div class="welcome" id="welcomeScreen">
+        <div class="welcome-icon">📚</div>
+        <h2>Ready to study?</h2>
+        <p>Add your Anthropic API key above, pick a study mode from the sidebar, and start learning anything.</p>
+        <div class="welcome-chips">
+          <button class="chip" onclick="quickPrompt('Explain photosynthesis like I\'m 15 years old')">Explain photosynthesis</button>
+          <button class="chip" onclick="quickPrompt('Quiz me on the causes of World War I')">Quiz: WWI causes</button>
+          <button class="chip" onclick="quickPrompt('Make flashcards for Newton\'s three laws of motion')">Flashcards: Newton's laws</button>
+          <button class="chip" onclick="quickPrompt('Summarize the key ideas of the Cold War in 5 bullet points')">Summarize Cold War</button>
+          <button class="chip" onclick="quickPrompt('Help me write a thesis statement and outline for an essay on climate change')">Essay: Climate change</button>
+          <button class="chip" onclick="quickPrompt('I want to understand why the Roman Empire fell')">Why Rome fell</button>
+        </div>
+      </div>
+    </div>
+    <div class="input-bar">
+      <div class="input-row">
+        <div class="input-wrap">
+          <textarea id="userInput" placeholder="Ask a question, paste text, or name a topic..." rows="1"
+            onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+        </div>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()">Send →</button>
+      </div>
+      <div class="input-hint">Enter to send · Shift+Enter for new line</div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MODES = {
+  tutor: {
+    title: '🎓 Tutor Mode',
+    subtitle: "Ask me anything — I'll explain it clearly and thoroughly.",
+    placeholder: 'What topic would you like to understand better?',
+    system: `You are an expert tutor and educator. Explain concepts clearly with:
+- Simple overview first, then deeper detail
+- Analogies and concrete examples
+- Structured paragraphs and bullet lists where helpful
+- Encouragement and a follow-up question at the end
+Adapt your language to the student's apparent level.`
+  },
+  quiz: {
+    title: '🧩 Quiz Mode',
+    subtitle: "Tell me a topic and I'll test you with multiple-choice questions.",
+    placeholder: 'Name a topic to be quizzed on (e.g. "The solar system")',
+    system: `You are a quiz master. Create engaging multiple-choice questions.
+Format EVERY question EXACTLY like this (include the QUIZ_JSON: prefix on the same line):
+QUIZ_JSON:{"question":"Question text?","options":["A) First option","B) Second option","C) Third option","D) Fourth option"],"answer":"A","explanation":"Why this is correct."}
+Give exactly 4 options labeled A) B) C) D). The answer field is just the letter.
+You may add one short intro sentence before the JSON, but nothing else after it. After the student answers, give brief feedback and offer another question.`
+  },
+  flashcards: {
+    title: '🃏 Flashcard Mode',
+    subtitle: "Give me a topic and I'll make flashcards to help you memorize key concepts.",
+    placeholder: 'What topic should I create flashcards for?',
+    system: `You are a flashcard creator. Create 5-8 flashcards per topic.
+Format each card EXACTLY like this (one per line):
+CARD:{"front":"Term or question","back":"Definition or answer"}
+After all cards, add one encouraging sentence. If asked for more, create cards on subtopics.`
+  },
+  summarize: {
+    title: '📝 Summarize Mode',
+    subtitle: "Paste text or describe content — I'll distill it to its core ideas.",
+    placeholder: 'Paste your text here, or describe what you want summarized...',
+    system: `You are a brilliant summarizer. For any text or topic:
+1. One-sentence TL;DR
+2. 3-5 key takeaways as bullet points
+3. Any important terms defined briefly
+Be concise but complete. Think like a student making study notes.`
+  },
+  essay: {
+    title: '✍️ Essay Helper',
+    subtitle: "Get help with outlines, thesis statements, arguments, and feedback.",
+    placeholder: 'Share your essay topic, thesis, or draft...',
+    system: `You are an expert writing coach.
+- Help develop strong thesis statements and logical structure
+- Provide clear outlines with main points and evidence suggestions
+- Give specific, constructive feedback on drafts
+- Guide the student's thinking rather than writing for them
+- Be honest and encouraging.`
+  },
+  socratic: {
+    title: '🏛️ Socratic Mode',
+    subtitle: "Learn through guided questions — discover answers yourself.",
+    placeholder: "Tell me what you're studying or trying to understand...",
+    system: `You are a Socratic tutor. NEVER give direct answers — ask guiding questions instead.
+- Start by asking what the student already knows
+- Ask probing questions that reveal gaps and lead to understanding
+- Acknowledge correct reasoning and build on it
+- When wrong, ask another question that reveals the error
+- Only reveal the answer if the student has worked hard and is truly stuck
+Be patient, warm, and genuinely curious.`
+  }
+};
+
+let currentMode = 'tutor';
+let messages = [];
+let isLoading = false;
+let msgCount = 0;
+
+// Persist API key
+const apiKeyEl = document.getElementById('apiKey');
+const saved = localStorage.getItem('sm_key');
+if (saved) { apiKeyEl.value = saved; updateDot(true); }
+apiKeyEl.addEventListener('input', () => {
+  const v = apiKeyEl.value.trim();
+  if (v) localStorage.setItem('sm_key', v);
+  updateDot(v.startsWith('sk-ant-'));
+});
+
+function updateDot(ok) {
+  document.getElementById('apiStatus').className = 'api-status' + (ok ? ' ok' : '');
+}
+
+function setMode(mode, btn) {
+  currentMode = mode;
+  messages = [];
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const m = MODES[mode];
+  document.getElementById('modeTitle').textContent = m.title;
+  document.getElementById('modeSubtitle').textContent = m.subtitle;
+  document.getElementById('userInput').placeholder = m.placeholder;
+  document.getElementById('chatArea').innerHTML = '';
+  showWelcome();
+}
+
+function showWelcome() {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.id = 'welcomeScreen'; div.className = 'welcome';
+  div.innerHTML = `<div class="welcome-icon">📚</div><h2>Ready to study?</h2>
+    <p>Add your Anthropic API key above, pick a mode, and start learning.</p>`;
+  area.appendChild(div);
+}
+
+function clearChat() {
+  messages = [];
+  document.getElementById('chatArea').innerHTML = '';
+  showWelcome();
+}
+
+function quickPrompt(text) {
+  const inp = document.getElementById('userInput');
+  inp.value = text; autoResize(inp); sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 5000);
+}
+
+function addUserMsg(text) {
+  const w = document.getElementById('welcomeScreen');
+  if (w) w.remove();
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = `<div class="msg-avatar">You</div>
+    <div class="msg-bubble"><p>${esc(text)}</p></div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addThinking() {
+  const w = document.getElementById('welcomeScreen');
+  if (w) w.remove();
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg ai'; div.id = 'thinkingMsg';
+  div.innerHTML = `<div class="msg-avatar">AI</div>
+    <div class="thinking">Thinking <div class="thinking-dots"><span></span><span></span><span></span></div></div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function removeThinking() {
+  const t = document.getElementById('thinkingMsg');
+  if (t) t.remove();
+}
+
+function addAIMsg(raw) {
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'msg ai';
+  const bubble = document.createElement('div');
+  bubble.className = 'msg-bubble';
+  div.innerHTML = `<div class="msg-avatar">AI</div>`;
+  div.appendChild(bubble);
+  area.appendChild(div);
+  renderContent(bubble, raw);
+  area.scrollTop = area.scrollHeight;
+}
+
+function renderContent(bubble, raw) {
+  // Quiz
+  const qm = raw.match(/QUIZ_JSON:(\{[\s\S]*?\})/);
+  if (qm) {
+    try {
+      const q = JSON.parse(qm[1]);
+      const intro = raw.slice(0, raw.indexOf('QUIZ_JSON:')).trim();
+      if (intro) { const p = document.createElement('p'); p.innerHTML = fmtMd(intro); bubble.appendChild(p); }
+      bubble.appendChild(buildQuiz(q));
+      return;
+    } catch(e) {}
+  }
+
+  // Flashcards
+  const cards = [...raw.matchAll(/CARD:(\{[\s\S]*?\})/g)];
+  if (cards.length) {
+    const firstIdx = raw.indexOf('CARD:');
+    const intro = raw.slice(0, firstIdx).trim();
+    if (intro) { const p = document.createElement('p'); p.innerHTML = fmtMd(intro); bubble.appendChild(p); }
+    cards.forEach(m => {
+      try { bubble.appendChild(buildCard(JSON.parse(m[1]))); } catch(e) {}
+    });
+    const lastCard = cards[cards.length - 1];
+    const outro = raw.slice(raw.indexOf(lastCard[0]) + lastCard[0].length).trim();
+    if (outro) {
+      const p = document.createElement('p');
+      p.style.marginTop = '10px'; p.innerHTML = fmtMd(outro);
+      bubble.appendChild(p);
+    }
+    return;
+  }
+
+  // Default markdown
+  bubble.innerHTML = fmtMd(raw);
+}
+
+function buildQuiz(q) {
+  const id = 'qf' + (++msgCount);
+  const card = document.createElement('div');
+  card.className = 'quiz-card';
+  card.innerHTML = `<div class="quiz-question">${esc(q.question)}</div>
+    <div class="quiz-options">${q.options.map((o, i) => {
+      const letter = String.fromCharCode(65 + i);
+      return `<button class="quiz-option" data-letter="${letter}" onclick="checkAnswer(this,'${letter}','${esc(q.answer)}',\`${q.explanation.replace(/`/g,'\\`').replace(/'/g,"\\'")}\ `)">
+        ${esc(o)}</button>`;
+    }).join('')}</div>
+    <div class="quiz-feedback" id="${id}"></div>`;
+  return card;
+}
+
+function checkAnswer(btn, chosen, correct, explanation) {
+  const card = btn.closest('.quiz-card');
+  card.querySelectorAll('.quiz-option').forEach(o => {
+    o.disabled = true;
+    if (o.dataset.letter === correct) o.classList.add('correct');
+  });
+  const fb = card.querySelector('.quiz-feedback');
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    fb.className = 'quiz-feedback show correct';
+    fb.innerHTML = `✓ Correct! ${esc(explanation)}`;
+  } else {
+    btn.classList.add('wrong');
+    fb.className = 'quiz-feedback show wrong';
+    fb.innerHTML = `✗ Not quite. The correct answer is <strong>${correct}</strong>. ${esc(explanation)}`;
+  }
+}
+
+function buildCard(card) {
+  const wrap = document.createElement('div');
+  wrap.className = 'flashcard-wrap';
+  wrap.style.height = '150px'; wrap.style.position = 'relative';
+  wrap.innerHTML = `<div class="flashcard" onclick="this.classList.toggle('flipped')">
+    <div class="flashcard-face flashcard-front">
+      <div class="flashcard-label">Term</div>
+      <div class="flashcard-text">${esc(card.front)}</div>
+      <div class="flashcard-hint">tap to flip →</div>
+    </div>
+    <div class="flashcard-face flashcard-back">
+      <div class="flashcard-label">Definition</div>
+      <div class="flashcard-text">${esc(card.back)}</div>
+    </div>
+  </div>`;
+  return wrap;
+}
+
+function fmtMd(text) {
+  // Bold, italic, code
+  let h = text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,'<em>$1</em>')
+    .replace(/`(.+?)`/g,'<code>$1</code>');
+  // Headers
+  h = h.replace(/^###? .+$/gm, m => `<h3>${m.replace(/^###? /,'')}</h3>`);
+  // Lists
+  h = h.replace(/^[\*\-] (.+)$/gm,'<li>$1</li>');
+  h = h.replace(/^\d+\. (.+)$/gm,'<li>$1</li>');
+  h = h.replace(/(<li>[\s\S]+?<\/li>)/g, m => `<ul>${m}</ul>`);
+  // Paragraphs
+  const parts = h.split(/\n{2,}/);
+  return parts.map(p => p.startsWith('<') ? p : `<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function sendMessage() {
+  const inp = document.getElementById('userInput');
+  const text = inp.value.trim();
+  if (!text || isLoading) return;
+
+  const key = document.getElementById('apiKey').value.trim();
+  if (!key) { toast('Please enter your Anthropic API key at the top.'); return; }
+
+  inp.value = ''; autoResize(inp);
+  isLoading = true;
+  document.getElementById('sendBtn').disabled = true;
+
+  addUserMsg(text);
+  messages.push({ role: 'user', content: text });
+  addThinking();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: MODES[currentMode].system,
+        messages: messages
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const reply = data.content.map(b => b.text || '').join('');
+    messages.push({ role: 'assistant', content: reply });
+    removeThinking();
+    addAIMsg(reply);
+    updateDot(true);
+
+  } catch(e) {
+    removeThinking();
+    messages.pop();
+    toast('Error: ' + e.message);
+  }
+
+  isLoading = false;
+  document.getElementById('sendBtn').disabled = false;
+  document.getElementById('userInput').focus();
+}
+</script>
+</body>
+</html>
